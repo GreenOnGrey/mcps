@@ -6,6 +6,7 @@ ARG VERSION
 # The upstream version is pinned here on purpose: a bump is a change of this file.
 ARG MCP_GITLAB_VERSION=2.3.29
 # The package is installed at the build, not by npx at the start: the container has no cache to write.
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
 RUN npm install -g "@zereight/mcp-gitlab@${MCP_GITLAB_VERSION}" && npm cache clean --force
 # The upstream writes downloaded artifacts to GITLAB_DOWNLOAD_DIR: /tmp is the only writable place.
 ENV HOME=/tmp NODE_ENV=production
