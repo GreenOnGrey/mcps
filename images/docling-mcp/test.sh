@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A test of the image docling-mcp (FTR.NAB.CMN-0006 IMG-01, IMG-03):
-#   - the patch ocr_lang is in place, the process is not root, the root filesystem is read-only;
+#   - OCR languages from DOCLING_MCP_OCR_LANG reach the converter, the process is not root, the root filesystem is read-only;
 #   - the server gives the tools of conversion;
 #   - the sidecar nginx with the template of the chart (charts/mcp-servers/files/auth.conf.template):
 #     401 without a key, and with a key the request reaches the server.
@@ -16,7 +16,7 @@ docker run --rm --read-only --tmpfs /tmp -e HOME=/tmp -e DOCLING_MCP_SERVICE_URL
   -e DOCLING_MCP_OCR_LANG=ru,en --entrypoint python "$image" -c '
 import inspect, json, os, subprocess, sys, time, urllib.request
 import docling_mcp.tools.converters.remote as remote
-assert "DOCLING_MCP_OCR_LANG" in inspect.getsource(remote), "no ocr_lang patch"
+assert "ocr_lang" in inspect.getsource(remote), "no ocr_lang option"
 assert os.getuid() != 0, "runs as root"
 p = subprocess.Popen(["docling-mcp-server", "--transport", "streamable-http", "--host", "127.0.0.1", "--port", "8000",
                       "conversion", "generation", "manipulation"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

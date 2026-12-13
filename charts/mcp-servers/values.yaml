@@ -12,7 +12,7 @@ docling:
     resources: { requests: { cpu: 100m, memory: 1280Mi }, limits: { cpu: "2", memory: 4Gi } }
     maxFileMB: 25
   mcp:
-    image: ghcr.io/greenongrey/docling-mcp:3.3.0
+    image: ghcr.io/greenongrey/docling-mcp:3.5.1
     resources: { requests: { cpu: 50m, memory: 256Mi }, limits: { cpu: "1", memory: 1Gi } }
     # Languages of recognizing scans (EasyOCR).
     ocrLang: "ru,en"
