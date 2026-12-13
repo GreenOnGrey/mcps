@@ -12,7 +12,7 @@ docling:
     resources: { requests: { cpu: 100m, memory: 1280Mi }, limits: { cpu: "2", memory: 4Gi } }
     maxFileMB: 25
   mcp:
-    image: ghcr.io/greenongrey/docling-mcp:3.3.0
+    image: ghcr.io/greenongrey/docling-mcp:3.5.1
     resources: { requests: { cpu: 50m, memory: 256Mi }, limits: { cpu: "1", memory: 1Gi } }
     # Languages of recognizing scans (EasyOCR).
     ocrLang: "ru,en"
@@ -24,7 +24,7 @@ docling:
 # The key is not a value of the chart: installer puts MCP_SEARCH_KEY into the Secret mcp-deepseek-key.
 search:
   enabled: false
-  image: ghcr.io/greenongrey/search-mcp:0.1.2
+  image: ghcr.io/greenongrey/search-mcp:0.1.3
   # https:// only: a corporate mirror or proxy is allowed, plain http is not. The loopback http
   # exists for the test of the image alone.
   url: https://api.deepseek.com
@@ -33,7 +33,7 @@ search:
 yandexMail:
   enabled: false
   # Our own read-only IMAP server (images/imap-mcp), the tag is its VERSION.
-  image: ghcr.io/greenongrey/imap-mcp:0.2.4
+  image: ghcr.io/greenongrey/imap-mcp:0.2.5
   imapHost: imap.yandex.com
   # The link to a message: a search by subject in the mailbox of the user ({uid} — the number of the
   # account, {subject} — the subject without Re:/Fwd:, {msgid} — the Message-ID without angle brackets).
@@ -45,11 +45,11 @@ yandexMail:
 # Gotenberg (LibreOffice and Chromium without a network) with the sidecar legacy.
 docgen:
   enabled: false
-  image: ghcr.io/greenongrey/docgen-mcp:0.1.5
+  image: ghcr.io/greenongrey/docgen-mcp:0.1.6
   resources: { requests: { cpu: 50m, memory: 256Mi }, limits: { cpu: "1", memory: 1Gi } }
   limits: { inlineMB: 4, sourceMB: 25, resultMB: 50, timeoutSeconds: 120, maxPages: 500 }
 docConvert:
-  image: ghcr.io/greenongrey/doc-convert:0.2.2
+  image: ghcr.io/greenongrey/doc-convert:0.2.3
   resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { cpu: "2", memory: 2Gi } }
   legacy:
     resources: { requests: { cpu: 10m, memory: 128Mi }, limits: { cpu: "1", memory: 1Gi } }
@@ -62,7 +62,7 @@ docConvert:
 # cloud | dc: Cloud signs users in by OAuth 2.0 (3LO), Data Center by a personal access token.
 jira:
   enabled: false
-  image: ghcr.io/greenongrey/atlassian-mcp:0.1.1
+  image: ghcr.io/greenongrey/atlassian-mcp:0.1.2
   url: ""
   authMode: cloud
   cloudId: ""
@@ -71,7 +71,7 @@ jira:
   resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { cpu: "1", memory: 1Gi } }
 confluence:
   enabled: false
-  image: ghcr.io/greenongrey/atlassian-mcp:0.1.1
+  image: ghcr.io/greenongrey/atlassian-mcp:0.1.2
   url: ""
   authMode: cloud
   cloudId: ""
@@ -79,14 +79,14 @@ confluence:
   resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { cpu: "1", memory: 1Gi } }
 gitlab:
   enabled: false
-  image: ghcr.io/greenongrey/gitlab-mcp:0.1.0
+  image: ghcr.io/greenongrey/gitlab-mcp:0.1.2
   # The address of the instance, not of the API: the server appends /api/v4.
   url: ""
   caSecret: ""
   resources: { requests: { cpu: 50m, memory: 256Mi }, limits: { cpu: 500m, memory: 512Mi } }
 clickhouse:
   enabled: false
-  image: ghcr.io/greenongrey/clickhouse-mcp:0.1.1
+  image: ghcr.io/greenongrey/clickhouse-mcp:0.1.2
   host: ""
   port: 8443
   secure: true
@@ -99,7 +99,7 @@ greenplum:
   # FTR.INFRA.MCPS-0002: our own server (images/greenplum-mcp). The user connects with the login and
   # password of a Greenplum user; the session is read-only, statement_timeout and the row limit come
   # from limits below.
-  image: ghcr.io/greenongrey/greenplum-mcp:0.1.1
+  image: ghcr.io/greenongrey/greenplum-mcp:0.1.2
   host: ""           # the master of Greenplum, required when enabled
   port: 5432
   database: citydrive_db

@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 .work/
 dist/
+images/docgen-mcp/node_modules/
