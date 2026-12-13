@@ -17,7 +17,12 @@
     "fill_template",
     "edit_document",
     "convert",
-    "pdf_tools"
+    "pdf_tools",
+    "validate_palette",
+    "recommend_chart",
+    "render_chart",
+    "dashboard",
+    "profile_data"
   ],
   "oauth": null,
   "catalogHint": {
@@ -27,7 +32,12 @@
       "fill_template",
       "edit_document",
       "convert",
-      "pdf_tools"
+      "pdf_tools",
+      "validate_palette",
+      "recommend_chart",
+      "render_chart",
+      "dashboard",
+      "profile_data"
     ],
     "fileArgs": [
       {
@@ -61,6 +71,10 @@
       {
         "tool": "pdf_tools",
         "arg": "sources"
+      },
+      {
+        "tool": "profile_data",
+        "arg": "source"
       }
     ],
     "fileMaxBytes": 26214400,
@@ -88,6 +102,14 @@
       {
         "tool": "pdf_tools",
         "arg": "dest"
+      },
+      {
+        "tool": "render_chart",
+        "arg": "dest"
+      },
+      {
+        "tool": "dashboard",
+        "arg": "dest"
       }
     ],
     "resultMaxBytes": 52428800,
@@ -97,7 +119,10 @@
       "fill_template",
       "edit_document",
       "convert",
-      "pdf_tools"
+      "pdf_tools",
+      "render_chart",
+      "dashboard",
+      "profile_data"
     ]
   }
 }

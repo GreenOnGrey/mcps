@@ -26,12 +26,13 @@ from mcp.types import ToolAnnotations
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pypdf import PdfReader
 
-from . import converting, documents, editing, fetch, limits, pdfs, sheets, templates
+from . import converting, dataviz, documents, editing, fetch, limits, pdfs, sheets, templates
 from .errors import DocError
 
 log = logging.getLogger("docgen")
 # The tools write only the result file and do not go to the outside world (R25).
 WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
 OPERATIONS = Counter("docgen_operations_total", "Operations of docgen by tool and result.", ["tool", "result"])
 SECONDS = Histogram("docgen_operation_seconds", "Duration of operations of docgen.", ["tool", "format"],
@@ -227,6 +228,60 @@ async def pdf_tools(op: str, sources: list[str], dest: str, pages: str = "", ang
         return _finish(out, dest, ext, extra={"pages": n})
 
     return await _run("pdf_tools", op, work)
+
+
+@mcp.tool(annotations=READ)
+async def validate_palette(colors: list[str], mode: str = "light", surface: str = "") -> str:
+    """Checks a colour palette: WCAG contrast and protanopia/deuteranopia
+    distinction for every pair; a failing pair gets a suggested replacement.
+    mode: light or dark; surface: the background hex (defaults to white/dark)."""
+    def work(_workdir):
+        return dataviz.validate_palette(colors, mode, surface)
+    return await _run("validate_palette", mode, work)
+
+
+@mcp.tool(annotations=READ)
+async def recommend_chart(data_profile: dict, intent: str = "") -> str:
+    """Ranks the chart types that fit a data profile (types, cardinality,
+    ordered, part_to_whole) and an intent (trend, compare, structure). Only
+    the types render_chart supports are recommended."""
+    def work(_workdir):
+        return dataviz.recommend_chart(data_profile, intent)
+    return await _run("recommend_chart", intent, work)
+
+
+@mcp.tool(annotations=WRITE)
+async def render_chart(spec: dict, format: str, dest: str, overwrite: bool = False) -> str:
+    """Renders a chart from spec: type (bar, stacked_bar, line, area, pie,
+    scatter), title, labels, series[{name, values, color}], palette, mode,
+    x_axis, y_axis. format: png, svg or html. The result goes to dest; the
+    chart is drawn by ECharts on the server, without a browser or a CDN."""
+    def work(workdir):
+        out = dataviz.render_chart(spec, format, workdir)
+        return _finish(out, dest, format)
+    return await _run("render_chart", format, work)
+
+
+@mcp.tool(annotations=WRITE)
+async def dashboard(spec: dict, dest: str, overwrite: bool = False) -> str:
+    """Builds a static HTML dashboard from spec: title, kpis[{label, value,
+    delta}], charts[{...same as render_chart..., span:3|4|6|12}]. The page has
+    inline SVG and no JavaScript or external resources. The result goes to dest."""
+    def work(workdir):
+        out = dataviz.dashboard(spec, workdir)
+        return _finish(out, dest, "html")
+    return await _run("dashboard", "html", work)
+
+
+@mcp.tool(annotations=READ)
+async def profile_data(source: str, sheet: str = "") -> str:
+    """Profiles a CSV, TSV or XLSX file of the space: rows, columns, types,
+    nulls, cardinality and Pearson correlations of numeric columns. sheet
+    selects an XLSX sheet; the active sheet is used without it."""
+    def work(workdir):
+        path = _get(source, workdir)
+        return dataviz.profile_data(path, sheet)
+    return await _run("profile_data", "profile", work)
 
 
 # ─── HTTP ───────────────────────────────────────────────────────────
