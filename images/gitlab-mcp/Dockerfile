@@ -7,7 +7,8 @@ ARG VERSION
 ARG MCP_GITLAB_VERSION=2.3.29
 # The package is installed at the build, not by npx at the start: the container has no cache to write.
 RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
-RUN npm install -g "@zereight/mcp-gitlab@${MCP_GITLAB_VERSION}" && npm cache clean --force
+RUN npm install -g "@zereight/mcp-gitlab@${MCP_GITLAB_VERSION}" && npm cache clean --force \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 # The upstream writes downloaded artifacts to GITLAB_DOWNLOAD_DIR: /tmp is the only writable place.
 ENV HOME=/tmp NODE_ENV=production
 LABEL org.opencontainers.image.version="${VERSION}"

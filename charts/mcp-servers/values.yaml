@@ -79,7 +79,7 @@ confluence:
   resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { cpu: "1", memory: 1Gi } }
 gitlab:
   enabled: false
-  image: ghcr.io/greenongrey/gitlab-mcp:0.1.1
+  image: ghcr.io/greenongrey/gitlab-mcp:0.1.2
   # The address of the instance, not of the API: the server appends /api/v4.
   url: ""
   caSecret: ""
