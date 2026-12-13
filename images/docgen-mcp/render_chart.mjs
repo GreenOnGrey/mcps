@@ -68,3 +68,4 @@ if (!png) {
 }
 const resvg = new Resvg(svg, { fitTo: { mode: "width", value: width * 2 }, font: { loadSystemFonts: true } });
 fs.writeFileSync(outPath, resvg.render().asPng());
+process.exit(0);
