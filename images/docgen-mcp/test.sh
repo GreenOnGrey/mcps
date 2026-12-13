@@ -2,7 +2,7 @@
 # A test of the image docgen-mcp together with doc-convert (FTR.NAB.CHAT-0003 qa, level C):
 # a Docker network with no way out; "S3" is an HTTP server with GET and PUT, "sink" is
 # a server that counts requests to itself (a check of SSRF). Checks: 401 without
-# a key, six tools, DOCX and PDF from Markdown, DOCX → PDF, HTML with
+# a key, eleven tools, DOCX and PDF from Markdown, DOCX → PDF, HTML with
 # external links → PDF without a single request to sink, not root, a read-only
 # root.
 #   images/docgen-mcp/test.sh <image docgen-mcp> [image doc-convert]
@@ -87,7 +87,7 @@ assert rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "
 assert rpc("tools/list", key="bad")[0] == 401, "SEC-12"
 s, out = rpc("tools/list")
 names = sorted(t["name"] for t in out["result"]["tools"])
-assert names == ["convert", "edit_document", "fill_template", "pdf_tools", "render_document", "render_spreadsheet"], names
+assert names == ["convert", "dashboard", "edit_document", "fill_template", "pdf_tools", "profile_data", "recommend_chart", "render_chart", "render_document", "render_spreadsheet", "validate_palette"], names
 md = "---\ntitle: Итоги\n---\n# Раздел\n\n| A | B |\n|---|---|\n| 1 | 2 |\n"
 r = call("render_document", {"markdown": md, "format": "docx", "dest": "http://s3:9000/out/a.docx"})
 assert zipfile.ZipFile(io.BytesIO(get("out/a.docx"))).read("word/document.xml"), r   # GEN-01
@@ -107,6 +107,20 @@ after = int(urllib.request.urlopen("http://sink/__hits").read())
 assert get("out/report.pdf")[:5] == b"%PDF-", r                                      # CNV-03
 assert after == before, f"SEC-01: the sink got {after - before} requests"
 assert any("http://sink/" in w for w in r.get("warnings", [])), r
+r = call("validate_palette", {"colors": ["#6d4aff", "#ffffff"], "mode": "light"})
+assert r["pairs"][0]["contrast"] > 4.5, r                                            # DTV-01
+r = call("recommend_chart", {"data_profile": {"types": {"month": "date", "sales": "number"}, "ordered": True}, "intent": "trend"})
+assert r["recommended"][0]["type"] == "line", r                                      # DTV-03
+put("in/data.csv", b"a,b\n1,2\n2,4\n3,6\n")
+r = call("profile_data", {"source": "http://s3:9000/in/data.csv"})
+assert r["rows"] == 3 and any(c["r"] == 1 for c in r["correlations"]), r              # DTV-11
+r = call("render_chart", {"spec": {"type": "bar", "title": "Test", "labels": ["A", "B"], "series": [{"name": "S", "values": [1, 2]}]},
+                          "format": "png", "dest": "http://s3:9000/out/chart.png"})
+assert get("out/chart.png")[:8] == b"\x89PNG\r\n\x1a\n", r                     # DTV-05
+r = call("dashboard", {"spec": {"title": "D", "kpis": [{"label": "K", "value": "1"}],
+                                "charts": [{"type": "line", "labels": ["A", "B"], "series": [{"name": "S", "values": [1, 2]}], "span": 6}]},
+                      "dest": "http://s3:9000/out/dash.html"})
+assert b"<svg" in get("out/dash.html") and b"<script" not in get("out/dash.html"), r  # DTV-09
 print("docgen-mcp: ok")
 '
 docker exec "$net-docgen" python -c 'import os; assert os.getuid() != 0, "IMG-02: root"; import sys; sys.exit(0)'
