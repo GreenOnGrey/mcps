@@ -34,6 +34,7 @@ A change is ready when every job of `.github/workflows/checks.yml` passes locall
 ## Rules
 
 - **Shell, YAML and Helm templates are edited by hand.** After bulk edits, diff every file.
+- **A change to a server's methods updates `README.md` in the same change.** Adding, removing or renaming a method, or substantially changing its arguments or behaviour, must update the summary table, the server's table in `Methods` and every method count in `README.md`; the README is the contract for what each server exposes.
 - Scripts are `set -euo pipefail`.
 - **Images are published once per version**: `images/publish.sh` skips a tag that exists. A change of `images/imap-mcp` needs a new `IMAP_MCP_VERSION` (`DOCGEN_MCP_VERSION`, `DOC_CONVERT_VERSION` for the others) and the same tag in `charts/mcp-servers/values.yaml`, or a stand keeps running the old image.
 - **The chart's values are what gets installed.** `installer` passes no image tags. `tests/manifests.sh` checks that they match `config/versions.env`.
