@@ -9,7 +9,7 @@ server: Nabu shows its methods (tools) to the agent of a user, the agent calls t
 | [`docling`](#docling) | Converts documents to structured text and Markdown | 5 | Platform key |
 | [`search`](#search) | Web search through DeepSeek Search and Fetch | 2 | Platform key |
 | [`yandex-mail`](#yandex-mail) | Reads a Yandex Mail mailbox over IMAP, read-only | 4 | Personal OAuth |
-| [`docgen`](#docgen) | Creates, fills, edits and converts documents and PDFs | 6 | Platform key |
+| [`docgen`](#docgen) | Creates, fills, edits and converts documents and PDFs, charts and dashboards | 11 | Platform key |
 | [`jira`](#jira-and-confluence) | Reads Jira issues, projects, boards and sprints, read-only | 37 | Personal OAuth (Cloud) or token (Data Center) |
 | [`confluence`](#jira-and-confluence) | Reads Confluence pages, comments and attachments, read-only | 20 | Personal OAuth (Cloud) or token (Data Center) |
 | [`gitlab`](#gitlab) | Reads projects, merge requests, issues and pipelines, read-only | 95 | Personal token (`read_api`) |
@@ -23,8 +23,8 @@ server: Nabu shows its methods (tools) to the agent of a user, the agent calls t
 
 The number is the default set of a catalog position of Nabu (`catalogHint.allowedTools` in
 `charts/mcp-servers/files/servers/<server>.json`): an administrator allows more or fewer of the methods
-the server exposes. On the stand `docling` answers 42 methods and `search` 8, while the catalog shows 5
-and 2 by default. Our own servers expose exactly the methods listed below.
+the server exposes. On the stand `docling` answers 42 methods, while the catalog shows 5 by default. Our
+own servers expose exactly the methods listed below.
 
 ## Methods
 
@@ -68,18 +68,24 @@ the body of a letter is trimmed to `max_chars`.
 
 ### `docgen`
 
-Our own [docgen-mcp](images/docgen-mcp): Markdown to DOCX, PDF and PPTX, spreadsheets, templates and
-conversions; the converter behind `convert` is `doc-convert` (Gotenberg with LibreOffice and Chromium
-without a network). Files are paths of the space of the user.
+Our own [docgen-mcp](images/docgen-mcp): Markdown to DOCX, PDF and PPTX, spreadsheets, templates,
+conversions, charts, dashboards and data profiles; the converter behind `convert` is `doc-convert`
+(Gotenberg with LibreOffice and Chromium without a network), and charts are rendered by ECharts on the
+server through Node.js without a browser or a CDN. Files are paths of the space of the user.
 
-| Method | What it does |
-| --- | --- |
-| `render_document` | A DOCX, PDF or PPTX from Markdown (`source` — a file of the space, or `markdown` — the text): options block, tables, footnotes, images, page breaks, a reference file for styles, speaker notes in PPTX |
-| `render_spreadsheet` | An XLSX workbook from a description: sheets, columns with types and formats, rows (a value starting with `=` is a formula), freeze, autofilter, merges, charts, a template to write into |
-| `fill_template` | A DOCX, XLSX or PPTX template of the space filled with `{{ field }}` and `{%tr for … %}` loops over table rows |
-| `edit_document` | An edit of a file: DOCX and PPTX `replace_text` keeping formatting; XLSX `set_cells`, `append_rows`, `add_sheet` |
-| `convert` | Office documents to PDF, DOC/XLS/PPT to DOCX/XLSX/PPTX, an HTML page or a ZIP with `index.html` to PDF; `options`: paper, landscape, margins, `printBackground`, `waitForReady` |
-| `pdf_tools` | PDFs of the space: `merge`, `split` (pages like `1-3,5` into a ZIP), `rotate`, `extract` |
+| Method | Arguments | What it does |
+| --- | --- | --- |
+| `render_document` | `format`, `dest`, `source` or `markdown`, `reference`, `images`, `overwrite` | A DOCX, PDF or PPTX from Markdown (`source` — a file of the space, or `markdown` — the text): options block, tables, footnotes, images, page breaks, a reference file for styles, speaker notes in PPTX |
+| `render_spreadsheet` | `workbook`, `dest`, `template`, `overwrite` | An XLSX workbook from a description: sheets, columns with types and formats, rows (a value starting with `=` is a formula), freeze, autofilter, merges, charts, a template to write into |
+| `fill_template` | `template`, `data`, `dest`, `overwrite` | A DOCX, XLSX or PPTX template of the space filled with `{{ field }}` and `{%tr for … %}` loops over table rows |
+| `edit_document` | `source`, `ops`, `dest`, `overwrite` | An edit of a file: DOCX and PPTX `replace_text` keeping formatting; XLSX `set_cells`, `append_rows`, `add_sheet` |
+| `convert` | `source`, `to`, `dest`, `options`, `overwrite` | Office documents to PDF, DOC/XLS/PPT to DOCX/XLSX/PPTX, an HTML page or a ZIP with `index.html` to PDF; `options`: paper, landscape, margins, `printBackground`, `waitForReady` |
+| `pdf_tools` | `op`, `sources`, `dest`, `pages`, `angle`, `overwrite` | PDFs of the space: `merge`, `split` (pages like `1-3,5` into a ZIP), `rotate`, `extract` |
+| `validate_palette` | `colors`, `mode`, `surface` | Checks a colour palette: WCAG contrast and protanopia/deuteranopia distinction for every pair; a failing pair gets a suggested replacement |
+| `recommend_chart` | `data_profile`, `intent` | Ranks the chart types that fit a data profile and an intent (`trend`, `compare`, `structure`); only types `render_chart` supports are recommended |
+| `render_chart` | `spec`, `format`, `dest`, `overwrite` | Renders a chart from `spec` (types `bar`, `stacked_bar`, `line`, `area`, `pie`, `scatter`; title, labels, series, palette, axes) to PNG, SVG or HTML in the space |
+| `dashboard` | `spec`, `dest`, `overwrite` | A static HTML dashboard from `spec`: title, up to 6 KPI cards and up to 6 charts (span 3, 4, 6 or 12) with inline SVG and no JavaScript or external resources |
+| `profile_data` | `source`, `sheet` | Profiles a CSV, TSV or XLSX file of the space: rows, columns, types, nulls, cardinality and Pearson correlations of numeric columns |
 
 ### `jira` and `confluence`
 
