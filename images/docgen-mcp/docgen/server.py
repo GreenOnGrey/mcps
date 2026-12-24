@@ -252,10 +252,15 @@ async def recommend_chart(data_profile: dict, intent: str = "") -> str:
 
 @mcp.tool(annotations=WRITE)
 async def render_chart(spec: dict, format: str, dest: str, overwrite: bool = False) -> str:
-    """Renders a chart from spec: type (bar, stacked_bar, line, area, pie,
-    scatter), title, labels, series[{name, values, color}], palette, mode,
-    x_axis, y_axis. format: png, svg or html. The result goes to dest; the
-    chart is drawn by ECharts on the server, without a browser or a CDN."""
+    """Renders a chart from spec: type (bar, stacked_bar,
+    percent_stacked_bar, line, area, stacked_area, pie, scatter, candlestick,
+    waterfall, kpi), orientation (vertical/horizontal for bars), title,
+    title_align, subtitle, labels, series[{name, values, candles, color,
+    data_labels}], palette, style, legend (top/bottom/none), x_axis/y_axis or
+    xAxis/yAxis (string or {name, min, max, interval, format, rotate}),
+    data_labels, total_labels, normalize, total/totalLabel, value/delta/label
+    for kpi, width, height, label_width. format: png, svg or html. The chart is
+    drawn by ECharts on the server, without a browser or a CDN."""
     def work(workdir):
         out = dataviz.render_chart(spec, format, workdir)
         return _finish(out, dest, format)

@@ -12,6 +12,7 @@ import csv
 import json
 import math
 import os
+import re
 import statistics
 import subprocess
 import tempfile
@@ -19,7 +20,9 @@ from pathlib import Path
 
 from .errors import DocError
 
-CHART_TYPES = {"bar", "stacked_bar", "line", "area", "pie", "scatter"}
+CHART_TYPES = {"bar", "stacked_bar", "percent_stacked_bar", "line", "area", "stacked_area",
+               "pie", "scatter", "candlestick", "waterfall"}
+DATAVIZ_TYPES = CHART_TYPES | {"kpi"}
 MAX_ROWS = 100_000
 MAX_COLS = 200
 MAX_SOURCE = 25 << 20
@@ -153,17 +156,198 @@ def recommend_chart(profile: dict, intent: str = "") -> dict:
 
 # ─── ECharts rendering ──────────────────────────────────────────────
 
+_HEX = re.compile(r"^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$")
+_TOKEN = re.compile(r"\{(?:value|name|percent|total)\}")
+_POSITIONS = {"auto", "inside", "outside", "top", "right", "bottom", "left", "center"}
+
+
+def _color(value, field):
+    if not isinstance(value, str) or not _HEX.match(value):
+        raise DocError(f"invalid_spec: {field} must be a hex colour")
+
+
+def _fmt(value, field):
+    if value is None:
+        return
+    if not isinstance(value, str) or len(value) > 40:
+        raise DocError(f"invalid_spec: {field} must be a short format string")
+    rest = _TOKEN.sub("", value)
+    if "{" in rest or "}" in rest:
+        raise DocError(f"invalid_spec: {field} supports only {value!r} placeholders "
+                       "{value}, {name}, {percent}, {total}")
+
+
+def _number(value, lo, hi, field):
+    if value is None:
+        return
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) or not lo <= value <= hi:
+        raise DocError(f"invalid_spec: {field} must be a number in [{lo}, {hi}]")
+
+
+def validate_chart_spec(spec: dict) -> None:
+    """Check the chart spec before it reaches Node/ECharts.
+
+    Formatters are templates, not JavaScript: only {value}, {name}, {percent}
+    and {total} are accepted.
+    """
+    if not isinstance(spec, dict):
+        raise DocError("invalid_spec: spec must be an object")
+    typ = spec.get("type")
+    if typ not in DATAVIZ_TYPES:
+        raise DocError(f"invalid_chart_type: use one of {', '.join(sorted(DATAVIZ_TYPES))}")
+    series = spec.get("series")
+    if typ == "kpi" and series is None:
+        series = []
+    if not isinstance(series, list) or (not series and typ != "kpi"):
+        raise DocError("invalid_spec: series is required")
+    if len(series) > 8:
+        raise DocError("invalid_spec: at most 8 series")
+    if typ == "kpi" and spec.get("value") is None and not series:
+        raise DocError("invalid_spec: kpi needs value or series")
+    for key in ("value", "delta", "label", "totalLabel"):
+        v = spec.get(key)
+        if v is not None and (not isinstance(v, (str, int, float)) or isinstance(v, bool) or len(str(v)) > 200):
+            raise DocError(f"invalid_spec: {key} must be a short string or number")
+    _number(spec.get("total"), -1e15, 1e15, "total")
+    labels = spec.get("labels", [])
+    if not isinstance(labels, list) or len(labels) > 500:
+        raise DocError("invalid_spec: labels must be an array of at most 500 items")
+    for i, label in enumerate(labels):
+        if not isinstance(label, str) or len(label) > 300:
+            raise DocError(f"invalid_spec: labels[{i}] must be a string of at most 300 characters")
+    for i, s in enumerate(series):
+        if not isinstance(s, dict):
+            raise DocError(f"invalid_spec: series[{i}] must be an object")
+        name = s.get("name", "")
+        if not isinstance(name, str) or len(name) > 200:
+            raise DocError(f"invalid_spec: series[{i}].name is too long")
+        if s.get("color") is not None:
+            _color(s["color"], f"series[{i}].color")
+        if typ == "candlestick":
+            candles = s.get("candles") if "candles" in s else s.get("values")
+            if not isinstance(candles, list) or len(candles) > 500:
+                raise DocError(f"invalid_spec: series[{i}].candles must be an array of at most 500 items")
+            for j, c in enumerate(candles):
+                field = f"series[{i}].candles[{j}]"
+                if isinstance(c, dict):
+                    for k in ("open", "high", "low", "close"):
+                        if c.get(k) is None:
+                            raise DocError(f"invalid_spec: {field}.{k} is required")
+                        _number(c[k], -1e15, 1e15, f"{field}.{k}")
+                elif isinstance(c, list) and len(c) == 4:
+                    for k, x in enumerate(c):
+                        if x is None:
+                            raise DocError(f"invalid_spec: {field}[{k}] is required")
+                        _number(x, -1e15, 1e15, f"{field}[{k}]")
+                else:
+                    raise DocError(f"invalid_spec: {field} must contain open/high/low/close")
+            continue
+        vals = s.get("values")
+        if not isinstance(vals, list) or len(vals) > 500:
+            raise DocError(f"invalid_spec: series[{i}].values must be an array of at most 500 items")
+        for j, v in enumerate(vals):
+            if typ == "scatter" and isinstance(v, (list, tuple)):
+                if len(v) != 2:
+                    raise DocError(f"invalid_spec: series[{i}].values[{j}] must be [x, y]")
+                for k, x in enumerate(v):
+                    _number(x, -1e15, 1e15, f"series[{i}].values[{j}][{k}]")
+                continue
+            if isinstance(v, dict):
+                _number(v.get("value"), -1e15, 1e15, f"series[{i}].values[{j}].value")
+                if v.get("color") is not None:
+                    _color(v["color"], f"series[{i}].values[{j}].color")
+                if v.get("label") is not None and (not isinstance(v["label"], str) or len(v["label"]) > 80):
+                    raise DocError(f"invalid_spec: series[{i}].values[{j}].label is too long")
+            else:
+                _number(v, -1e15, 1e15, f"series[{i}].values[{j}]")
+    orientation = spec.get("orientation", "vertical")
+    if orientation not in {"vertical", "horizontal"}:
+        raise DocError("invalid_spec: orientation must be vertical or horizontal")
+    if orientation == "horizontal" and typ not in {"bar", "stacked_bar", "percent_stacked_bar"}:
+        raise DocError("invalid_spec: horizontal orientation is supported for bar, stacked_bar and percent_stacked_bar")
+    if spec.get("normalize") not in (None, False, True):
+        raise DocError("invalid_spec: normalize must be a boolean")
+    if spec.get("normalize") and typ not in {"stacked_bar", "percent_stacked_bar"}:
+        raise DocError("invalid_spec: normalize is supported only for stacked bars")
+    _number(spec.get("width"), 240 if typ == "kpi" else 320, 2400, "width")
+    _number(spec.get("height"), 120 if typ == "kpi" else 240, 3000, "height")
+    _number(spec.get("label_width"), 40, 600, "label_width")
+    _number(spec.get("bar_width"), 4, 120, "bar_width")
+    _number(spec.get("symbol_size"), 2, 40, "symbol_size")
+    for key in ("title", "subtitle"):
+        if spec.get(key) is not None and (not isinstance(spec[key], str) or len(spec[key]) > 300):
+            raise DocError(f"invalid_spec: {key} must be a string of at most 300 characters")
+    if spec.get("title_align", "center") not in {"left", "center", "right"}:
+        raise DocError("invalid_spec: title_align must be left, center or right")
+    if spec.get("palette") is not None:
+        pal = spec["palette"]
+        if not isinstance(pal, list) or not 1 <= len(pal) <= 16:
+            raise DocError("invalid_spec: palette must contain 1 to 16 colours")
+        for i, c in enumerate(pal):
+            _color(c, f"palette[{i}]")
+    for axis_name in ("x_axis", "y_axis", "xAxis", "yAxis"):
+        if axis_name not in spec:
+            continue
+        ax = spec.get(axis_name)
+        if isinstance(ax, str):
+            if len(ax) > 200:
+                raise DocError(f"invalid_spec: {axis_name} is too long")
+            continue
+        if not isinstance(ax, dict):
+            raise DocError(f"invalid_spec: {axis_name} must be a string or an object")
+        if ax.get("name") is not None and (not isinstance(ax["name"], str) or len(ax["name"]) > 200):
+            raise DocError(f"invalid_spec: {axis_name}.name is too long")
+        _number(ax.get("min"), -1e15, 1e15, f"{axis_name}.min")
+        _number(ax.get("max"), -1e15, 1e15, f"{axis_name}.max")
+        _number(ax.get("interval"), 1e-9, 1e15, f"{axis_name}.interval")
+        _number(ax.get("rotate"), -90, 90, f"{axis_name}.rotate")
+        _fmt(ax.get("format"), f"{axis_name}.format")
+    for block in ("data_labels", "total_labels"):
+        cfg = spec.get(block)
+        if cfg is None or isinstance(cfg, bool):
+            continue
+        if not isinstance(cfg, dict):
+            raise DocError(f"invalid_spec: {block} must be an object or a boolean")
+        if cfg.get("show") is not None and not isinstance(cfg["show"], bool):
+            raise DocError(f"invalid_spec: {block}.show must be a boolean")
+        if cfg.get("position") is not None and cfg["position"] not in _POSITIONS:
+            raise DocError(f"invalid_spec: {block}.position is not supported")
+        _fmt(cfg.get("format"), f"{block}.format")
+        _number(cfg.get("min_percent"), 0, 100, f"{block}.min_percent")
+        _number(cfg.get("font_size"), 8, 40, f"{block}.font_size")
+        if cfg.get("color") is not None:
+            _color(cfg["color"], f"{block}.color")
+    legend = spec.get("legend")
+    if legend is not None and not isinstance(legend, (bool, str, dict)):
+        raise DocError("invalid_spec: legend must be a boolean, a position string or an object")
+    if isinstance(legend, str) and legend not in {"top", "bottom", "none"}:
+        raise DocError("invalid_spec: legend position must be top, bottom or none")
+    if isinstance(legend, dict):
+        if legend.get("position") not in {None, "top", "bottom", "none"}:
+            raise DocError("invalid_spec: legend.position must be top, bottom or none")
+        if legend.get("align") not in {None, "left", "center", "right"}:
+            raise DocError("invalid_spec: legend.align must be left, center or right")
+    style = spec.get("style")
+    if style is not None:
+        if not isinstance(style, dict):
+            raise DocError("invalid_spec: style must be an object")
+        for key in ("background", "title_color", "subtitle_color", "text_color",
+                    "axis_color", "grid_color", "label_color"):
+            if style.get(key) is not None:
+                _color(style[key], f"style.{key}")
+        if style.get("font_family") is not None and (not isinstance(style["font_family"], str) or len(style["font_family"]) > 80):
+            raise DocError("invalid_spec: style.font_family is too long")
+        _number(style.get("title_size"), 10, 48, "style.title_size")
+    if spec.get("font_family") is not None and (not isinstance(spec["font_family"], str) or len(spec["font_family"]) > 80):
+        raise DocError("invalid_spec: font_family is too long")
+
+
 def _node() -> str:
     return os.environ.get("DOCGEN_NODE", "node")
 
 
 def _render(spec: dict, fmt: str, workdir: str) -> str:
-    if spec.get("type") not in CHART_TYPES:
-        raise DocError(f"invalid_chart_type: use one of {', '.join(sorted(CHART_TYPES))}")
-    if not isinstance(spec.get("series"), list) or not spec["series"]:
-        raise DocError("invalid_spec: series is required")
-    if len(spec["series"]) > 8:
-        raise DocError("invalid_spec: at most 8 series")
+    validate_chart_spec(spec)
     path = os.path.join(workdir, "chart.json")
     out = os.path.join(workdir, "chart." + ("png" if fmt == "png" else "svg"))
     with open(path, "w", encoding="utf-8") as f:
