@@ -5,20 +5,23 @@
 ARG GOTENBERG_IMAGE=gotenberg/gotenberg:9.9.0
 
 # lok converts documents with LibreOfficeKit; Gotenberg ships it as a prebuilt release
-# binary. The one in the base image is built with Go 1.27.3, whose stdlib has a fixable
-# HIGH (CVE-2026-97054, fixed in 1.27.4), and the release has no newer build yet: the
-# same source is rebuilt here with the current Go against the LibreOfficeKit headers of
-# Debian 13 — the LibreOffice the final image runs. The headers come from the package,
-# unpacked, so the stage stays small. Drop the stage when a release of lok uses a Go with
-# the fix.
+# binary. The one in the base image is built with an older Go whose stdlib and x/net
+# have fixable HIGH CVEs (stdlib fixed in Go 1.27.5), and the release has no newer build
+# yet: the same source is rebuilt here with the current Go and x/net against the
+# LibreOfficeKit headers of Debian 13 — the LibreOffice the final image runs. The
+# headers come from the package, unpacked, so the stage stays small. Drop the stage when
+# a release of lok uses fixed dependencies.
 ARG LOK_VERSION=v0.0.7
-FROM golang:1.27.4-trixie AS lok
+FROM golang:1.27.5-trixie AS lok
 ARG LOK_VERSION
 RUN apt-get update \
  && apt-get install -y --no-install-recommends dpkg \
  && cd /tmp && apt-get download libreofficekit-dev \
  && dpkg -x ./*.deb /tmp/lok \
- && CGO_ENABLED=1 CGO_CFLAGS="-I/tmp/lok/usr/include" go install github.com/gotenberg/lok/cmd/lok@${LOK_VERSION} \
+ && mkdir -p /tmp/lokbuild && cd /tmp/lokbuild && go mod init lokbuild \
+ && go get "github.com/gotenberg/lok@${LOK_VERSION}" \
+ && go get golang.org/x/net@v0.64.0 \
+ && CGO_ENABLED=1 CGO_CFLAGS="-I/tmp/lok/usr/include" go build -o /go/bin/lok github.com/gotenberg/lok/cmd/lok \
  && rm -rf /var/lib/apt/lists/* /tmp/*.deb
 
 FROM ${GOTENBERG_IMAGE}

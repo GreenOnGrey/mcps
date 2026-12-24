@@ -117,6 +117,23 @@ assert r["rows"] == 3 and any(c["r"] == 1 for c in r["correlations"]), r        
 r = call("render_chart", {"spec": {"type": "bar", "title": "Test", "labels": ["A", "B"], "series": [{"name": "S", "values": [1, 2]}]},
                           "format": "png", "dest": "http://s3:9000/out/chart.png"})
 assert get("out/chart.png")[:8] == b"\x89PNG\r\n\x1a\n", r                     # DTV-05
+h = {"type": "stacked_bar", "orientation": "horizontal", "normalize": True, "title": "Статусы",
+     "title_align": "left", "legend": {"position": "top"}, "labels": ["A", "B"],
+     "series": [{"name": "Готово", "values": [60, 70]}, {"name": "Иначе", "values": [40, 30]}],
+     "data_labels": {"show": True, "format": "{value}%", "min_percent": 5}, "x_axis": {"min": 0, "max": 100}}
+r = call("render_chart", {"spec": h, "format": "svg", "dest": "http://s3:9000/out/hbar.svg"})
+assert b"<svg" in get("out/hbar.svg") and "60%".encode() in get("out/hbar.svg"), r
+more = [
+    {"type": "percent_stacked_bar", "labels": ["A", "B"], "series": [{"name": "X", "values": [1, 2]}, {"name": "Y", "values": [3, 2]}]},
+    {"type": "stacked_area", "labels": ["A", "B"], "series": [{"name": "X", "values": [1, 2]}, {"name": "Y", "values": [3, 2]}]},
+    {"type": "candlestick", "labels": ["D1", "D2"], "series": [{"name": "OHLC", "candles": [
+        {"open": 1, "high": 3, "low": 0.5, "close": 2}, [2, 1, 0.5, 3]]}]},
+    {"type": "waterfall", "labels": ["A", "B"], "series": [{"name": "Change", "values": [5, -2]}], "total": 3},
+    {"type": "kpi", "value": "6,33", "delta": "+1,2", "label": "Отмены", "width": 360, "height": 220},
+]
+for i, spec in enumerate(more):
+    call("render_chart", {"spec": spec, "format": "svg", "dest": f"http://s3:9000/out/more{i}.svg"})
+    assert get(f"out/more{i}.svg")[:4] == b"<svg", (i, spec)
 r = call("dashboard", {"spec": {"title": "D", "kpis": [{"label": "K", "value": "1"}],
                                 "charts": [{"type": "line", "labels": ["A", "B"], "series": [{"name": "S", "values": [1, 2]}], "span": 6}]},
                       "dest": "http://s3:9000/out/dash.html"})

@@ -61,5 +61,55 @@ class ProfileTest(unittest.TestCase):
             os.unlink(path)
 
 
+class ChartSpecTest(unittest.TestCase):
+    def spec(self, **kw):
+        base = {"type": "bar", "labels": ["A", "B"], "series": [{"name": "S", "values": [1, 2]}]}
+        base.update(kw)
+        return base
+
+    def test_horizontal_stacked_is_valid(self):
+        dataviz.validate_chart_spec(self.spec(type="stacked_bar", orientation="horizontal", normalize=True,
+                                              legend={"position": "top"}, title_align="left",
+                                              data_labels={"show": True, "format": "{value}%", "min_percent": 5},
+                                              total_labels={"format": "{total}"}))
+
+    def test_javascript_formatter_is_rejected(self):
+        with self.assertRaises(dataviz.DocError):
+            dataviz.validate_chart_spec(self.spec(data_labels={"show": True, "format": "{value} {evil}"}))
+        with self.assertRaises(dataviz.DocError):
+            dataviz.validate_chart_spec(self.spec(x_axis={"format": "function(p){return p.value}"}))
+
+    def test_horizontal_only_for_bars(self):
+        with self.assertRaises(dataviz.DocError):
+            dataviz.validate_chart_spec(self.spec(type="line", orientation="horizontal"))
+
+    def test_bad_colour_and_size(self):
+        with self.assertRaises(dataviz.DocError):
+            dataviz.validate_chart_spec(self.spec(palette=["#zzzzzz"]))
+        with self.assertRaises(dataviz.DocError):
+            dataviz.validate_chart_spec(self.spec(width=50000))
+
+    def test_dashboard_chart_types(self):
+        dataviz.validate_chart_spec(self.spec(type="percent_stacked_bar", orientation="horizontal"))
+        dataviz.validate_chart_spec(self.spec(type="stacked_area"))
+        dataviz.validate_chart_spec(self.spec(type="waterfall", total=12, totalLabel="Итого"))
+        dataviz.validate_chart_spec({"type": "candlestick", "labels": ["D1"],
+                                     "series": [{"name": "OHLC", "candles": [
+                                         {"open": 1, "high": 3, "low": 0.5, "close": 2}]}]})
+        dataviz.validate_chart_spec({"type": "kpi", "value": "6,33", "delta": "−0,46", "label": "Отмены"})
+        dataviz.validate_chart_spec(self.spec(xAxis={"name": "Дни"}, yAxis={"min": 0}))
+        dataviz.validate_chart_spec({"type": "scatter", "series": [{"name": "S", "values": [[1, 2], [3, 4]]}]})
+
+    def test_candlestick_and_kpi_validation(self):
+        with self.assertRaises(dataviz.DocError):
+            dataviz.validate_chart_spec({"type": "candlestick", "labels": ["D1"], "series": [
+                {"candles": [{"open": 1, "high": 3, "low": 0.5}]}]})
+        with self.assertRaises(dataviz.DocError):
+            dataviz.validate_chart_spec({"type": "candlestick", "labels": ["D1"], "series": [
+                {"candles": [[1, 2, 3]]}]})
+        with self.assertRaises(dataviz.DocError):
+            dataviz.validate_chart_spec({"type": "kpi", "delta": "+1"})
+
+
 if __name__ == "__main__":
     unittest.main()
