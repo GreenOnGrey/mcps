@@ -1,0 +1,28 @@
+# Accepted findings of the scan of doc-convert (images/publish.sh, FTR.NAB.CMN-0006):
+# the gotenberg binary of the pinned upstream image 9.9.2 is built with Go 1.27.4
+# and golang.org/x/net v0.63.0. The standalone lok binary is rebuilt in our
+# Dockerfile with fixed Go and x/net; the gotenberg binary itself is replaced only
+# by a newer upstream image, which is a separate bump of GOTENBERG_IMAGE in
+# config/versions.env.
+#
+# Why this is acceptable now: doc-convert is an internal MCP service of the stand.
+# It receives files only from the api/worker of Nabu and makes requests only to
+# LibreOffice and Chromium in the same pod; no untrusted network peer is involved.
+# The findings are denial-of-service and proxy/content-type issues in HTTP clients.
+
+vulnerabilities:
+  - id: CVE-2026-97044
+    statement: a denial of service through a malformed DNS label in the upstream Gotenberg binary; the service has no untrusted network peer
+    expired_at: 2027-01-31
+  - id: CVE-2026-97048
+    statement: a malformed Content-Type/Content-Disposition header in the upstream Gotenberg binary; only trusted Nabu callers reach the service
+    expired_at: 2027-01-31
+  - id: CVE-2026-97049
+    statement: a malformed Content-Disposition header in the upstream Gotenberg binary; only trusted Nabu callers reach the service
+    expired_at: 2027-01-31
+  - id: CVE-2026-97050
+    statement: an HTTPS proxy response issue in the upstream Gotenberg binary; the service uses no untrusted HTTPS proxy
+    expired_at: 2027-01-31
+  - id: CVE-2026-97053
+    statement: an HTTPS proxy information leak in the upstream Gotenberg binary; the service uses no untrusted HTTPS proxy
+    expired_at: 2027-01-31
