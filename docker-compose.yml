@@ -43,7 +43,7 @@ services:
     environment:
       GP_HOST: ${GP_HOST:-}
       GP_PORT: ${GP_PORT:-5432}
-      GP_DB: ${GP_DB:-citydrive_db}
+      GP_DB: ${GP_DB:-analytics_db}
       GP_SSLMODE: ${GP_SSLMODE:-prefer}
       GP_CA_CERT: ${GP_CA_CERT:-}
       GP_LIMIT_SECONDS: ${GP_LIMIT_SECONDS:-30}
