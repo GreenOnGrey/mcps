@@ -259,8 +259,12 @@ async def render_chart(spec: dict, format: str, dest: str, overwrite: bool = Fal
     data_labels}], palette, style, legend (top/bottom/none), x_axis/y_axis or
     xAxis/yAxis (string or {name, min, max, interval, format, rotate}),
     data_labels, total_labels, normalize, total/totalLabel, value/delta/label
-    for kpi, width, height, label_width. format: png, svg or html. The chart is
-    drawn by ECharts on the server, without a browser or a CDN."""
+    for kpi, width, height, label_width. For waterfall the first value is the
+    starting bar and later values are signed deltas; an explicit total/totalLabel
+    is appended, or a final value equal to the running sum is drawn as the total.
+    The starting bar and total use palette[0], positive deltas are green and
+    negative deltas red. format: png, svg or html. The chart is drawn by ECharts
+    on the server, without a browser or a CDN."""
     def work(workdir):
         out = dataviz.render_chart(spec, format, workdir)
         return _finish(out, dest, format)
