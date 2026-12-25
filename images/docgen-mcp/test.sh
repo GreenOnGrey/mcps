@@ -134,6 +134,18 @@ more = [
 for i, spec in enumerate(more):
     call("render_chart", {"spec": spec, "format": "svg", "dest": f"http://s3:9000/out/more{i}.svg"})
     assert get(f"out/more{i}.svg")[:4] == b"<svg", (i, spec)
+wf = {"type": "waterfall", "labels": ["Прошлая неделя", "Число заказов", "Средний чек", "Текущая неделя"],
+      "series": [{"name": "Факторы", "values": [264.59, 21.69, 12.47, 298.75]}],
+      "data_labels": {"show": True, "format": "{value}"}}
+call("render_chart", {"spec": wf, "format": "svg", "dest": "http://s3:9000/out/wf.svg"})
+svg = get("out/wf.svg")
+assert svg.count(b"#6d4aff") == 2 and svg.count(b"#12a876") == 2, ("waterfall endpoints", svg[:400])
+assert b"264,59" in svg and b"+21,69" in svg and b"+12,47" in svg and b"298,75" in svg and b"+298,75" not in svg, "waterfall labels"
+wfn = {"type": "waterfall", "labels": ["База", "Рост", "Спад", "Итог"],
+       "series": [{"name": "Факторы", "values": [100, 24, -18, 106]}]}
+call("render_chart", {"spec": wfn, "format": "svg", "dest": "http://s3:9000/out/wfn.svg"})
+svgn = get("out/wfn.svg")
+assert svgn.count(b"#6d4aff") == 2 and svgn.count(b"#12a876") == 1 and svgn.count(b"#c8333f") == 1, "waterfall delta colours"
 r = call("dashboard", {"spec": {"title": "D", "kpis": [{"label": "K", "value": "1"}],
                                 "charts": [{"type": "line", "labels": ["A", "B"], "series": [{"name": "S", "values": [1, 2]}], "span": 6}]},
                       "dest": "http://s3:9000/out/dash.html"})

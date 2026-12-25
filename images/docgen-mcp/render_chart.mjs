@@ -74,30 +74,69 @@ function legendConf() {
   };
 }
 
+function sameAmount(a, b) {
+  return Math.abs(a - b) <= Math.max(0.005, Math.max(Math.abs(a), Math.abs(b)) * 1e-6);
+}
+function buildWaterfall(labels, values, totalSpec, totalLabel, colors) {
+  if (!values.length) return { labels: [], base: [], bars: [], total: null };
+  const hasTotal = totalSpec !== undefined && totalSpec !== null && totalSpec !== "" && Number.isFinite(num(totalSpec));
+  const totalValue = hasTotal ? num(totalSpec) : null;
+  const sumBeforeLast = values.slice(0, -1).reduce((sum, v) => sum + v, 0);
+  const last = values[values.length - 1];
+  const lastMatchesSum = values.length >= 2 && sameAmount(last, sumBeforeLast);
+  const lastIsTotal = values.length >= 3 && lastMatchesSum;
+  const consumedTotal = hasTotal && lastMatchesSum && sameAmount(last, totalValue);
+  const endsWithTotal = hasTotal ? consumedTotal : lastIsTotal;
+  const limit = endsWithTotal ? values.length - 1 : values.length;
+  const endpoint = colors[0];
+  const steps = [];
+  let cumulative = 0;
+  for (let i = 0; i < limit; i += 1) {
+    const value = values[i];
+    if (i === 0) {
+      steps.push({ label: labels[i] ?? "", amount: value, base: Math.min(0, value), height: Math.abs(value), color: endpoint, kind: "base" });
+      cumulative = value;
+      continue;
+    }
+    const next = cumulative + value;
+    steps.push({
+      label: labels[i] ?? "", amount: value, base: Math.min(cumulative, next), height: Math.abs(value),
+      color: value >= 0 ? "#12a876" : "#c8333f", kind: "delta",
+    });
+    cumulative = next;
+  }
+  let total = null;
+  if (hasTotal) {
+    const label = consumedTotal ? (totalLabel || labels[labels.length - 1]) : (totalLabel || "Total");
+    steps.push({ label: label || "Total", amount: totalValue, base: Math.min(0, totalValue), height: Math.abs(totalValue), color: endpoint, kind: "total" });
+    total = totalValue;
+  } else if (lastIsTotal) {
+    steps.push({
+      label: labels[labels.length - 1] ?? "", amount: last, base: Math.min(0, last), height: Math.abs(last),
+      color: endpoint, kind: "total",
+    });
+    total = last;
+  }
+  return {
+    labels: steps.map((s) => s.label),
+    base: steps.map((s) => ({ value: s.base, itemStyle: { color: "transparent" } })),
+    bars: steps.map((s) => ({ value: s.height, delta: s.amount, kind: s.kind, total: s.kind === "total", itemStyle: { color: s.color } })),
+    total,
+  };
+}
 const values0 = Array.isArray(spec.series) ? spec.series : [];
 const labels0 = Array.isArray(spec.labels) ? spec.labels : [];
 const normalize = isPercentStacked || (Boolean(spec.normalize) && type === "stacked_bar");
 const totals = labels0.map((_, i) => values0.reduce((sum, s) => sum + num((s.values || [])[i]), 0));
-const hasWaterfallTotal = isWaterfall && spec.total !== undefined && spec.total !== null && spec.total !== "";
-let waterfall = null;
-if (isWaterfall) {
-  const raw = (values0[0]?.values || []).map((v) => num(pointValue(v)));
-  const wfLabels = [...labels0];
-  if (hasWaterfallTotal) wfLabels.push(spec.totalLabel || "Total");
-  let cum = 0;
-  const base = [], bars = [];
-  raw.forEach((v, i) => {
-    const next = cum + v;
-    base.push({ value: Math.min(cum, next), itemStyle: { color: "transparent" } });
-    bars.push({ value: Math.abs(v), delta: v, total: false, itemStyle: { color: v >= 0 ? "#12a876" : "#c8333f" } });
-    cum = next;
-  });
-  if (hasWaterfallTotal) {
-    base.push({ value: 0, itemStyle: { color: "transparent" } });
-    bars.push({ value: num(spec.total), delta: num(spec.total), total: true, itemStyle: { color: palette[0] } });
-  }
-  waterfall = { labels: wfLabels, base, bars };
-}
+const waterfall = isWaterfall
+  ? buildWaterfall(
+    labels0,
+    (values0[0]?.values || []).map((v) => num(pointValue(v))),
+    spec.total,
+    spec.totalLabel,
+    palette,
+  )
+  : null;
 const axisLabels = waterfall ? waterfall.labels : labels0;
 
 function pointValue(v) {
@@ -226,12 +265,14 @@ function series() {
     const bars = waterfall.bars.map((b, i) => {
       const item = { value: b.value, itemStyle: b.itemStyle };
       if (showLabels) {
-        const text = b.total ? fmtNum(spec.total) : `${b.delta > 0 ? "+" : ""}${fmtNum(b.delta)}`;
+        const text = b.kind === "delta"
+          ? `${b.delta > 0 ? "+" : ""}${fmtNum(b.delta)}`
+          : fmtNum(b.delta);
         item.label = {
           show: true, position: dl.position && dl.position !== "auto" ? dl.position : "top",
           color: dl.color || colors.label, fontFamily: font, fontSize: num(dl.font_size) || 12,
           formatter: () => String(dl.format || "{value}").replaceAll("{value}", text)
-            .replaceAll("{name}", waterfall.labels[i] || "").replaceAll("{total}", fmtNum(spec.total ?? 0)),
+            .replaceAll("{name}", waterfall.labels[i] || "").replaceAll("{total}", fmtNum(waterfall.total ?? 0)),
         };
       }
       return item;
