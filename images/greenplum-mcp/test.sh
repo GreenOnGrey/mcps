@@ -7,7 +7,7 @@ image=${1:?the image}
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 docker run --rm --read-only --tmpfs /tmp -u 10001 \
   -v "$here/test_server.py:/test_server.py:ro" \
-  -e GP_HOST= -e GP_PORT=5432 -e GP_DB=citydrive_db -e GP_SSLMODE=prefer \
+  -e GP_HOST= -e GP_PORT=5432 -e GP_DB=analytics_db -e GP_SSLMODE=prefer \
   -e GP_LIMIT_SECONDS=30 -e GP_LIMIT_ROWS=10000 -e GP_CONNECT_TIMEOUT=5 \
   -e PORT=8000 -e HOST=127.0.0.1 \
   --entrypoint python "$image" /test_server.py

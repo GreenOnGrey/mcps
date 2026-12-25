@@ -42,7 +42,7 @@ class Config:
         return cls(
             host=os.environ.get("GP_HOST", ""),
             port=int(os.environ.get("GP_PORT", "5432")),
-            database=os.environ.get("GP_DB", "citydrive_db"),
+            database=os.environ.get("GP_DB", "analytics_db"),
             sslmode=os.environ.get("GP_SSLMODE", "prefer"),
             ca_cert=os.environ.get("GP_CA_CERT", ""),
             limit_seconds=int(os.environ.get("GP_LIMIT_SECONDS", "30")),

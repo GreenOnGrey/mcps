@@ -99,10 +99,10 @@ greenplum:
   # FTR.INFRA.MCPS-0002: our own server (images/greenplum-mcp). The user connects with the login and
   # password of a Greenplum user; the session is read-only, statement_timeout and the row limit come
   # from limits below.
-  image: ghcr.io/greenongrey/greenplum-mcp:0.1.2
+  image: ghcr.io/greenongrey/greenplum-mcp:0.1.3
   host: ""           # the master of Greenplum, required when enabled
   port: 5432
-  database: citydrive_db
+  database: analytics_db
   # prefer | require | verify-ca | verify-full; the last two together with caSecret
   sslmode: prefer
   caSecret: ""
